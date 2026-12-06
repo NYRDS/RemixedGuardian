@@ -130,6 +130,11 @@ class RemixedGuardian(discord.Client):
         if message.author.id in GOOGLE_PLAY_ADMINS:
             return # Admins can post anything
 
+        # Bots and webhooks answer to their owners, not to this filter: our own
+        # announces and digests must never be struck or deleted.
+        if message.author.bot:
+            return
+
 
         if message.type in [MessageType.default, MessageType.reply]:
             author = str(message.author.id)
@@ -216,16 +221,15 @@ class RemixedGuardian(discord.Client):
         for message in messages:
             print(message.created_at, message.content, lang(message.content), sep="\n")
             if message.created_at.replace(tzinfo=None) > self.purge_start:
-                good, reason = isGoodMessageForGeneral(
-                    message.content, message.author.name
-                )
-                if good:
-                    continue
-
-                print(f"{reason}, deleting")
-                await asyncio.sleep(2)
-                await message.delete(delay=2)
-                print("done")
+                if not (message.author.bot or message.author.id in GOOGLE_PLAY_ADMINS):
+                    good, reason = isGoodMessageForGeneral(
+                        message.content, message.author.name
+                    )
+                    if not good:
+                        print(f"{reason}, deleting")
+                        await asyncio.sleep(2)
+                        await message.delete(delay=2)
+                        print("done")
 
             self.purge_start = message.created_at.replace(tzinfo=None)
         print("Sleep")
